@@ -173,9 +173,9 @@
     if (!prelim) { const tot = ["am", "af", "cm", "cf", "im", "if"].reduce((a, k) => a + (+c[k] || 0), 0);
       y = section(doc, y, "Korban"); y = tbl(doc, y, ["Adult M", "Adult F", "Child M", "Child F", "Infant M", "Infant F", "Total", "Kondisi"], [[c.am || 0, c.af || 0, c.cm || 0, c.cf || 0, c.im || 0, c.if || 0, tot, (d.triage || []).join(", ") || "-"]]); }
     if ((d.chron || []).length) { y = section(doc, y, "Kronologi"); y = tbl(doc, y, ["Waktu", "Kejadian"], d.chron.map(x => [hm(x.t), x.txt || ""]), { columnStyles: { 0: { cellWidth: 18 } } }); }
-    if ((d.route || []).length > 1) { y = section(doc, y, "Rute perjalanan"); y = routeBox(doc, y + 1, d.route, d.geo); }
+    if ((d.route || []).length > 1) { if (y > doc.internal.pageSize.getHeight() - 90) { doc.addPage(); y = 18; } y = section(doc, y, "Rute perjalanan"); y = routeBox(doc, y + 1, d.route, d.geo); }
     const photos = (opts.photos || []).filter(ph => /^data:image\/(jpeg|png)/.test(ph.url || "")).slice(0, 9);
-    if (photos.length) { y = section(doc, y, "Foto evidence"); const w = (doc.internal.pageSize.getWidth() - 28 - 8) / 3; let col = 0;
+    if (photos.length) { if (y > doc.internal.pageSize.getHeight() - 75) { doc.addPage(); y = 18; } y = section(doc, y, "Foto evidence"); const w = (doc.internal.pageSize.getWidth() - 28 - 8) / 3; let col = 0;
       for (const ph of photos) { if (y + w * .75 + 10 > doc.internal.pageSize.getHeight() - 16) { doc.addPage(); y = 18; col = 0; }
         try { doc.addImage(ph.url, /png/.test(ph.url) ? "PNG" : "JPEG", 14 + col * (w + 4), y, w, w * .75); } catch (e) { }
         doc.setFontSize(7); doc.setTextColor(...MUT); doc.text(L1((ph.stage || "") + "  " + hm(ph.t) + (ph.lat != null ? "  " + (+ph.lat).toFixed(5) + "," + (+ph.lng).toFixed(5) : "")), 14 + col * (w + 4), y + w * .75 + 3.5); doc.setTextColor(...INK);
