@@ -1,0 +1,13 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FES Report</title><link rel="stylesheet" href="style.css"></head>
+<body><main><img src="icon.png" alt=""><h1>Sambungkan ke server FES</h1><p>Masukkan alamat situs FES perusahaan Anda. Cukup sekali, alamat disimpan di HP ini.</p>
+<form id="f" novalidate style="display:grid;gap:10px"><label for="u">Alamat server</label><input id="u" type="url" inputmode="url" autocomplete="url" placeholder="https://fes.domainanda.com">
+<div class="err" id="e"></div><button type="submit">Sambungkan</button></form><small>FES Emergency Report · v2.2</small></main>
+<script>
+var u=document.getElementById('u'),e=document.getElementById('e');
+try{ var cur=window.FESNative&&FESNative.getServer(); if(cur) u.value=cur; }catch(x){}
+document.getElementById('f').addEventListener('submit',function(ev){ ev.preventDefault(); var v=(u.value||'').trim().replace(/\/+$/,'').replace(/\/app\.html$/,'');
+  if(!/^https?:\/\//i.test(v)) v='https://'+v;
+  if(!/^https:\/\/[^\s\/]+\.[^\s\/]+/i.test(v)){ e.textContent='Alamat harus memakai https:// dan nama domain, misalnya https://fes.domainanda.com'; return; }
+  e.textContent=''; if(!(window.FESNative&&FESNative.setServer(v))) e.textContent='Alamat tidak valid. Periksa lagi.'; });
+setTimeout(function(){u.focus()},100);
+</script></body></html>
