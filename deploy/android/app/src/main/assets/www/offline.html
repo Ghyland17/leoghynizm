@@ -1,0 +1,4 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FES Report</title><link rel="stylesheet" href="style.css"></head>
+<body><main><img src="icon.png" alt=""><h1>Server tidak bisa dibuka</h1><p>Periksa koneksi internet atau sinyal. Kalau aplikasi pernah dibuka dengan sinyal, data yang tersimpan tetap aman dan terkirim saat tersambung lagi.</p>
+<button onclick="FESNative.retry()">Coba lagi</button><button class="ghost" onclick="FESNative.changeServer()">Ganti alamat server</button>
+<small id="s"></small></main><script>try{document.getElementById('s').textContent=FESNative.getServer();}catch(x){}</script></body></html>

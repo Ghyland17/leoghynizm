@@ -7,7 +7,7 @@
 | Pemilik produk | Fire Emergency & Service (FES) – PT Vale Indonesia |
 | Platform | Mobile (Android/iOS) + Web Dashboard |
 | Lokasi penggunaan | Kolaka, Sulawesi Tenggara |
-| Versi dokumen | 1.8 (Draft – backend v2.1: kalender absen/pengganti, unit, data master di server) |
+| Versi dokumen | 1.9 (Draft – v2.2: dukungan InfinityFree, pengamanan isian, APK membuka situs langsung) |
 | Tanggal | 12 November 2026 |
 | Status | Draft – menunggu review tim FES |
 
@@ -771,7 +771,11 @@ Backend versi pertama sudah tersedia di folder `backend/api` dan berjalan di web
 | Jadwal & master (v2.1) | Tanda Izin/Cuti/Sakit dan pengganti per shift, kebutuhan minimum personel, unit kendaraan (Siap/Perbaikan, "Sedang respons" otomatis), data master (station, lokasi, sumber, instansi), penerima laporan, dan pengaturan kode email tersimpan di server. Database lama diperbarui otomatis. |
 | Pengujian | 99 tes API, 37 tes ujung-ke-ujung (web + aplikasi + database), dan 7 tes aplikasi Android lintas asal. Semuanya lulus. |
 
-Panduan pemasangan: `deploy/PANDUAN-HOSTINGER.md`.
+| Hosting gratis (v2.2) | Dukungan InfinityFree: permintaan membawa cookie pemeriksaan hosting dan memuat ulang otomatis bila cookie habis; service worker tidak menyimpan halaman pemeriksaan; HTTPS di belakang proxy; email lewat SMTP Gmail; konfigurasi boleh di luar folder web. |
+| Pengamanan isian (v2.2) | Server menolak tanda `< > " \`` di semua isian teks, menetralkan isi laporan, dan membatasi jenis respons ke daftar resmi; tampilan juga meng-escape data server. Diuji dengan data berbahaya lewat API maupun langsung di database: 0 eksekusi. |
+| Aplikasi Android (v2.2) | Membuka situs FES langsung (HTTPS) sehingga pemeriksaan hosting berjalan seperti di browser; halaman lokal hanya untuk alamat server dan saat offline. |
+
+Panduan pemasangan: `deploy/PANDUAN-HOSTINGER.md` dan `deploy/PANDUAN-INFINITYFREE.md`.
 
 ## 10. Metrik Keberhasilan
 

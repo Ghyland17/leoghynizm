@@ -155,7 +155,7 @@ route('PUT', '/me/profile', function () {
     if (mb_strlen($name) < 3) fail(422, 'invalid', 'Nama minimal 3 huruf.', ['field' => 'name']);
     foreach (['phone' => $phone, 'ec_phone' => $ecp] as $k => $v) if ($v !== '' && !preg_match('/^(\+62|62|0)8\d{7,11}$/', preg_replace('/[\s-]/', '', $v))) fail(422, 'invalid', 'Nomor HP harus diawali 08 atau +628, 10–13 angka.', ['field' => $k]);
     if ($blood !== '' && !in_array($blood, ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'], true)) fail(422, 'invalid', 'Golongan darah tidak valid.', ['field' => 'blood']);
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) fail(422, 'invalid', 'Format email belum benar.', ['field' => 'email']);
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\'"<>`\s]/', $email)) fail(422, 'invalid', 'Format email belum benar.', ['field' => 'email']);
     if ($email !== strtolower($u['email'])) {
         if (!password_verify((string) ($b['email_password'] ?? ''), $u['password_hash'])) fail(422, 'need_password', 'Masukkan kata sandi saat ini untuk mengganti email.', ['field' => 'email_password']);
         if (row('SELECT id FROM users WHERE LOWER(email)=? AND id<>?', [$email, $u['id']])) fail(409, 'email_taken', 'Email ini sudah dipakai akun lain.', ['field' => 'email']);
@@ -199,7 +199,7 @@ route('GET', '/users', function () {
 function validate_member(array $b, array $me, ?array $target): array {
     $o = [];
     if (array_key_exists('name', $b)) { $o['name'] = str_in($b, 'name', 80, true); if (mb_strlen($o['name']) < 3) fail(422, 'invalid', 'Nama minimal 3 huruf.', ['field' => 'name']); }
-    if (array_key_exists('email', $b)) { $o['email'] = strtolower(str_in($b, 'email', 120, true)); if (!filter_var($o['email'], FILTER_VALIDATE_EMAIL)) fail(422, 'invalid', 'Format email belum benar.', ['field' => 'email']);
+    if (array_key_exists('email', $b)) { $o['email'] = strtolower(str_in($b, 'email', 120, true)); if (!filter_var($o['email'], FILTER_VALIDATE_EMAIL) || preg_match('/[\'"<>`\s]/', $o['email'])) fail(422, 'invalid', 'Format email belum benar.', ['field' => 'email']);
         if (row('SELECT id FROM users WHERE LOWER(email)=? AND id<>?', [$o['email'], $target['id'] ?? ''])) fail(409, 'email_taken', 'Email ini sudah dipakai akun lain.', ['field' => 'email']); }
     if (array_key_exists('rk', $b)) { $o['rk'] = (string) $b['rk']; if (!in_array($o['rk'], ROLES, true)) fail(422, 'invalid', 'Peran tidak dikenal.', ['field' => 'rk']);
         if ($me['rk'] !== 'super' && in_array($o['rk'], ['admin', 'super'], true)) fail(403, 'forbidden', 'Hanya Super Admin yang dapat memberi peran Admin atau Super Admin.'); }
@@ -210,7 +210,7 @@ function validate_member(array $b, array $me, ?array $target): array {
         $h = $b['hours'];
         if ($h === null) $o['hours'] = null;
         else { if (!is_array($h) || !preg_match('/^\d\d:\d\d$/', (string) ($h['start'] ?? '')) || !preg_match('/^\d\d:\d\d$/', (string) ($h['end'] ?? ''))) fail(422, 'invalid', 'Jam kerja tidak valid.', ['field' => 'hours']);
-            $o['hours'] = json_encode(['start' => $h['start'], 'end' => $h['end'], 'days' => array_values(array_filter((array) ($h['days'] ?? []), 'is_int')), 'note' => mb_substr((string) ($h['note'] ?? ''), 0, 120)], JSON_UNESCAPED_UNICODE); }
+            $o['hours'] = json_encode(['start' => $h['start'], 'end' => $h['end'], 'days' => array_values(array_filter((array) ($h['days'] ?? []), 'is_int')), 'note' => safe_str($h['note'] ?? '', 120)], JSON_UNESCAPED_UNICODE); }
     }
     return $o;
 }
@@ -287,7 +287,7 @@ route('PUT', '/roster/shifts', function () {
     $clean = []; $mins = 0;
     foreach (array_values($s) as $i => $x) {
         $name = trim((string) ($x['name'] ?? '')); $st = (string) ($x['start'] ?? ''); $en = (string) ($x['end'] ?? '');
-        if ($name === '' || mb_strlen($name) > 20 || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $st) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $en)) fail(422, 'invalid', 'Shift ' . ($i + 1) . ': nama atau jam tidak valid.');
+        if ($name === '' || mb_strlen($name) > 20 || !preg_match('/^[\p{L}\p{N} .\-]+$/u', $name) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $st) || !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $en)) fail(422, 'invalid', 'Shift ' . ($i + 1) . ': nama atau jam tidak valid.');
         $d = (intval(substr($en, 0, 2)) * 60 + intval(substr($en, 3))) - (intval(substr($st, 0, 2)) * 60 + intval(substr($st, 3))); if ($d <= 0) $d += 1440; $mins += $d;
         $clean[] = ['k' => mb_strtoupper(mb_substr($name, 0, 1)) . ($i ?: ''), 'name' => $name, 'start' => $st, 'end' => $en];
     }
@@ -317,6 +317,8 @@ route('POST', '/swaps', function () {
     $to = $kind === 'tukar' ? strtoupper(str_in($b, 'to', 7, true)) : null;
     if ($to && (!row("SELECT id FROM users WHERE id=? AND status='active'", [$to]) || $to === $u['id'])) fail(422, 'invalid', 'Rekan pengganti tidak valid.', ['field' => 'to']);
     $day = str_in($b, 'day', 20, true); $shift = str_in($b, 'shift', 20, true); $reason = str_in($b, 'reason', 300, true);
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) fail(422, 'invalid', 'Tanggal pengajuan tidak valid.', ['field' => 'day']);
+    if (!in_array($shift, array_merge(array_column(setting('shifts', DEFAULT_SHIFTS), 'name'), ['Jam kerja']), true)) fail(422, 'invalid', 'Shift tidak dikenal.', ['field' => 'shift']);
     rate('swap:' . $u['id'], 20, 86400);
     q('INSERT INTO swaps (from_id,to_id,kind,day,shift,reason,created_at) VALUES (?,?,?,?,?,?,?)', [$u['id'], $to, $kind, $day, $shift, $reason, ms()]);
     $id = (int) db()->lastInsertId();
@@ -334,6 +336,22 @@ route('PUT', '/swaps/{id}', function ($a) {
 });
 
 /* =================================================================== RESPONS & LAPORAN */
+const RTYPES = ['FIRE', 'ALARM', 'MVA', 'RESCUE', 'HAZMAT', 'OIL SPILL', 'MEDICAL'];
+const ITYPES = ['INDUSTRIAL', 'NON INDUSTRIAL', 'MEDICAL'];
+function clean_tree($v, int $depth = 0) {
+    if ($depth > 6) return null;
+    if (is_array($v)) { $o = []; $n = 0; foreach ($v as $k => $x) { if (++$n > 500) break; $o[is_int($k) ? $k : safe_str($k, 40)] = clean_tree($x, $depth + 1); } return $o; }
+    if (is_string($v)) return safe_str($v, 4000);
+    return is_int($v) || is_float($v) || is_bool($v) || $v === null ? $v : null;
+}
+function inc_clean(array $d): array {
+    $d = clean_tree($d);
+    if (!in_array($d['rtype'] ?? '', RTYPES, true)) $d['rtype'] = '';
+    if (!in_array($d['itype'] ?? '', ITYPES, true)) $d['itype'] = '';
+    $d['crew'] = array_values(array_filter((array) ($d['crew'] ?? []), fn($x) => is_string($x) && preg_match('/^C\d{6}$/', $x)));
+    $d['triage'] = array_values(array_intersect((array) ($d['triage'] ?? []), ['Green', 'Yellow', 'Red', 'Black']));
+    return $d;
+}
 function inc_fields(array $d): array {
     $t = is_array($d['times'] ?? null) ? $d['times'] : [];
     $ti = fn($k) => isset($t[$k]) && is_numeric($t[$k]) ? (int) $t[$k] : null;
@@ -380,6 +398,7 @@ route('GET', '/incidents/{id}', function ($a) {
 route('POST', '/incidents', function () {
     $u = auth(RESPONSE_ROLES); $d = body()['data'] ?? null;
     if (!is_array($d)) fail(422, 'invalid', 'Data respons kosong.');
+    $d = inc_clean($d);
     $f = inc_fields($d); $now = ms(); $no = next_no($f['dispatch_at'] ?? $now); $d['no'] = $no;
     q('INSERT INTO incidents (no,rtype,itype,sub,location,station,phase,status,dispatch_at,start_at,arrival_at,leave_at,return_at,target_min,data,created_by,updated_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       [$no, $f['rtype'], $f['itype'], $f['sub'], $f['location'], $f['station'], $f['phase'], $f['phase'] === 'closed' ? 'returned' : 'active', $f['dispatch_at'], $f['start_at'], $f['arrival_at'], $f['leave_at'], $f['return_at'], $f['target_min'], inc_data($d), $u['id'], $u['id'], $now, $now]);
@@ -393,6 +412,7 @@ route('PUT', '/incidents/{id}', function ($a) {
     if (in_array($r['status'], ['submitted', 'approved'], true)) fail(409, 'locked', 'Laporan sudah diajukan/disetujui dan tidak bisa diubah.');
     if (isset($b['version']) && (int) $b['version'] !== (int) $r['version']) fail(409, 'conflict', 'Laporan sudah diubah oleh anggota lain. Muat ulang dulu.', ['incident' => inc_out($r)]);
     $d = $b['data'] ?? null; if (!is_array($d)) fail(422, 'invalid', 'Data respons kosong.');
+    $d = inc_clean($d);
     $d['no'] = $r['no']; $f = inc_fields($d);
     $status = $r['status'] === 'revise' ? 'revise' : ($f['phase'] === 'closed' ? 'returned' : 'active');
     q('UPDATE incidents SET rtype=?,itype=?,sub=?,location=?,station=?,phase=?,status=?,dispatch_at=?,start_at=?,arrival_at=?,leave_at=?,return_at=?,target_min=?,data=?,version=version+1,updated_by=?,updated_at=? WHERE id=?',
@@ -404,7 +424,7 @@ route('POST', '/incidents/{id}/photos', function ($a) {
     if (!$r) fail(404, 'not_found', 'Laporan tidak ditemukan.');
     if ((int) row('SELECT COUNT(*) n FROM photos WHERE incident_id=?', [$r['id']])['n'] >= 60) fail(422, 'too_many', 'Maksimal 60 foto per laporan.');
     $img = clean_image((string) ($b['photo'] ?? ''));
-    q('INSERT INTO photos (incident_id,data,caption,taken_at,created_by) VALUES (?,?,?,?,?)', [$r['id'], $img, mb_substr((string) ($b['stage'] ?? ''), 0, 200), is_numeric($b['t'] ?? null) ? (int) $b['t'] : ms(), $u['id']]);
+    q('INSERT INTO photos (incident_id,data,caption,taken_at,created_by) VALUES (?,?,?,?,?)', [$r['id'], $img, safe_str($b['stage'] ?? '', 200), is_numeric($b['t'] ?? null) ? (int) $b['t'] : ms(), $u['id']]);
     out(['ok' => true, 'id' => (int) db()->lastInsertId()]);
 });
 route('POST', '/incidents/{id}/submit', function ($a) {
@@ -460,7 +480,7 @@ route('GET', '/dashboard', function () {
 /* =================================================================== PENGATURAN & LOG */
 const SETTING_KEYS = ['rules', 'report_format', 'recipients', 'min_staff', 'units', 'system', 'master'];
 function clean_setting(string $k, $v) {
-    $str = fn($x, $n) => is_string($x) && trim($x) !== '' && mb_strlen(trim($x)) <= $n;
+    $str = fn($x, $n) => is_string($x) && trim($x) !== '' && mb_strlen(trim($x)) <= $n && !preg_match(UNSAFE_TEXT, $x);
     switch ($k) {
         case 'min_staff': if (!is_array($v)) return null; $o = [];
             foreach ($v as $st => $n) { if (!preg_match('/^FOX-\d$/', (string) $st) || !is_numeric($n) || $n < 1 || $n > 50) return null; $o[$st] = (int) $n; } return $o;
@@ -472,7 +492,7 @@ function clean_setting(string $k, $v) {
             foreach (['station', 'lokasi', 'sumber', 'instansi'] as $g) { $list = $v[$g] ?? DEFAULT_MASTER[$g]; if (!is_array($list) || count($list) > 100 || !$list) return null;
                 $o[$g] = []; foreach ($list as $x) { if (!$str($x, 80)) return null; if (!in_array(trim($x), $o[$g], true)) $o[$g][] = trim($x); } } return $o;
         case 'recipients': if (!is_array($v) || count($v) > 10) return null;
-            foreach ($v as $x) if (!is_array($x) || count($x) !== 2 || !$str($x[0], 40) || !is_string($x[1]) || mb_strlen($x[1]) > 300) return null; return array_values($v);
+            foreach ($v as $x) if (!is_array($x) || count($x) !== 2 || !$str($x[0], 40) || !is_string($x[1]) || mb_strlen($x[1]) > 300 || preg_match(UNSAFE_TEXT, $x[1])) return null; return array_values($v);
         case 'system': if (!is_array($v)) return null;
             $m = (int) ($v['otp_minutes'] ?? 0); $t = (int) ($v['otp_tries'] ?? 0); $ver = (string) ($v['min_app_version'] ?? '');
             if ($m < 3 || $m > 15 || $t < 3 || $t > 10 || !preg_match('/^\d+\.\d+\.\d+$/', $ver)) return null; return ['otp_minutes' => $m, 'otp_tries' => $t, 'min_app_version' => $ver];

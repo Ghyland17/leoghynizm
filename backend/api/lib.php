@@ -6,7 +6,8 @@ if (!defined('FES')) { http_response_code(404); exit; }
 function cfg(string $k, $def = null) {
     static $c = null;
     if ($c === null) {
-        $f = getenv('FES_CONFIG') ?: __DIR__ . '/config.php';
+        $outside = dirname(__DIR__, 2) . '/fes-config.php';   // optional: one level above htdocs/public_html (not reachable from the web)
+        $f = getenv('FES_CONFIG') ?: (is_file($outside) ? $outside : __DIR__ . '/config.php');
         if (!is_file($f)) fail(500, 'not_configured', 'Server belum dikonfigurasi. Salin config.sample.php menjadi config.php.');
         $c = require $f;
     }
@@ -54,9 +55,17 @@ function str_in(array $b, string $k, int $max, bool $req = false): string {
     $v = trim((string) $v);
     if ($req && $v === '') fail(422, 'required', "Isian $k wajib diisi.", ['field' => $k]);
     if (mb_strlen($v) > $max) fail(422, 'too_long', "Isian $k terlalu panjang (maks $max karakter).", ['field' => $k]);
+    if ($k !== 'id' && $v !== '' && preg_match(UNSAFE_TEXT, $v)) fail(422, 'unsafe_text', 'Isian tidak boleh memuat tanda < > " ` atau karakter kontrol.', ['field' => $k]);
     return $v;
 }
-function client_ip(): string { return substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45); }
+/* Characters that could turn stored text into markup; rejected in every text field (defence in depth next to escaping). */
+const UNSAFE_TEXT = '/[<>"`\x00-\x08\x0B\x0C\x0E-\x1F]/u';
+function safe_str($v, int $max): string { return mb_substr(str_replace(['<', '>', '"', '`'], ['‹', '›', '”', "'"], preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', (string) $v)), 0, $max); }
+function client_ip(): string {
+    // Behind a hosting proxy (e.g. InfinityFree) set 'client_ip_header' => 'HTTP_X_FORWARDED_FOR' in config.php.
+    $h = (string) cfg('client_ip_header', '');
+    if ($h !== '' && !empty($_SERVER[$h])) { $ip = trim(explode(',', (string) $_SERVER[$h])[0]); if (filter_var($ip, FILTER_VALIDATE_IP)) return substr($ip, 0, 45); }
+    return substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45); }
 function ua(): string { return substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200); }
 
 /* ================= security helpers ================= */
