@@ -1,11 +1,34 @@
-# Panduan Pasang di InfinityFree — FES Emergency Report v2.2
+# Panduan Pasang di InfinityFree — FES Emergency Report v2.3
 
-Paket `FES-Hosting-InfinityFree-v2.2.zip` sudah disesuaikan untuk InfinityFree (hosting gratis). Isinya:
+Paket `FES-Hosting-InfinityFree-v2.3.zip` sudah disesuaikan untuk InfinityFree (hosting gratis). Isinya:
 
 | Bagian | Isi |
 |---|---|
 | **Website & aplikasi** | `index.html` (portal), `app.html` (aplikasi HP), `dashboard.html`, `admin.html`, ikon, font, service worker |
 | **Backend** | folder `api/` (PHP 8 + MySQL): login, kode email, laporan, jadwal, admin |
+
+## Fitur baru di v2.3
+
+| Fitur | Keterangan |
+|---|---|
+| **GPS asli** | Rute berangkat dan pulang direkam dari GPS HP. Jarak dihitung dari posisi sebenarnya (lonjakan GPS yang tidak masuk akal disaring). Koordinat Start dan TKP tercatat, dan foto ikut menyimpan lokasinya. |
+| **Peta interaktif** | Peta OpenStreetMap di layar respons (rute langsung terlihat) dan di Dashboard (titik lokasi kejadian). |
+| **Unduh PDF & Excel** | ERR (PDF/Excel), Preliminary (PDF), riwayat laporan, dan dari Dashboard: rekap Excel, laporan PDF, data mentah CSV. |
+| **Email laporan otomatis** | Preliminary dan ERR final dikirim ke alamat di Admin → Penerima laporan. |
+| **Notifikasi** | Dispatch baru, Preliminary, ERR diajukan/disetujui/revisi, pengajuan tukar jaga, perubahan jadwal, jadwal terbit. |
+| **Admin** | Impor akun dari Excel/CSV, tambah/hapus regu, retensi arsip, kepala laporan PDF, tahapan cepat, QR untuk memasang aplikasi. |
+
+## Mengaktifkan notifikasi
+
+- **Browser atau aplikasi yang dipasang dari browser** (Chrome Android, komputer, iPhone iOS 16.4+ lewat Tambahkan ke Layar Utama):
+  1. Buka **Pengaturan akun → Notifikasi di perangkat ini → Aktifkan**.
+  2. Izinkan saat diminta.
+  3. Notifikasi tetap masuk walau aplikasi ditutup.
+- **APK Android**: tombol yang sama mengaktifkan notifikasi Android. Notifikasi APK muncul selama aplikasi masih berjalan di latar belakang. Untuk notifikasi saat aplikasi benar-benar ditutup, pasang juga versi browser (Chrome → Instal aplikasi).
+
+## Penerima email laporan
+
+Di **Admin → Penerima laporan**, tulis alamat email pada baris *Preliminary* dan *ERR final*, misalnya `Supervisor FES (spv@perusahaan.co.id), hse@perusahaan.co.id`.
 
 ## Yang sudah disesuaikan untuk InfinityFree
 
@@ -14,7 +37,7 @@ Paket `FES-Hosting-InfinityFree-v2.2.zip` sudah disesuaikan untuk InfinityFree (
 - **HTTPS**: aturan di `.htaccess` sudah memakai header proxy InfinityFree, jadi tidak terjadi redirect berulang.
 - **Email**: fungsi `mail()` dimatikan di InfinityFree, jadi kode dikirim lewat **SMTP Gmail**.
 - **Database**: host InfinityFree berbentuk `sqlXXX.infinityfree.com`, bukan `localhost`.
-- **Aplikasi Android v2.2** membuka situs Anda langsung, supaya pemeriksaan InfinityFree berjalan seperti di browser.
+- **Aplikasi Android v2.3** membuka situs Anda langsung, supaya pemeriksaan InfinityFree berjalan seperti di browser.
 
 ---
 
@@ -55,7 +78,7 @@ HTTPS dibutuhkan untuk GPS, kamera, login, dan pemasangan aplikasi.
 
 ## 5. Unggah file
 
-1. Ekstrak `FES-Hosting-InfinityFree-v2.2.zip` di komputer.
+1. Ekstrak `FES-Hosting-InfinityFree-v2.3.zip` di komputer.
 2. Buka **File Manager** (Online File Manager) atau pakai FTP (FileZilla):
    - Host: `ftpupload.net`
    - User: `if0_XXXXXXXX`
@@ -91,7 +114,7 @@ HTTPS dibutuhkan untuk GPS, kamera, login, dan pemasangan aplikasi.
 |---|---|
 | **Web (Dashboard & Admin)** | Buka `https://domain-anda/`. Super Admin masuk dengan **C061138 / Fes12345**, memasukkan kode dari email, lalu wajib mengganti kata sandi. |
 | **Aplikasi HP lewat browser** | Buka `https://domain-anda/app.html`, lalu **Instal aplikasi** (Chrome) atau **Tambahkan ke Layar Utama** (Safari iPhone). |
-| **APK Android** | Pasang `FES-Report-v2.2.apk`, lalu isi alamat server `https://domain-anda` saat pertama dibuka. |
+| **APK Android** | Pasang `FES-Report-v2.3.apk`, lalu isi alamat server `https://domain-anda` saat pertama dibuka. |
 
 Setelah semuanya jalan, ganti email contoh setiap anggota di **Admin → Anggota & akses**.
 
@@ -112,5 +135,6 @@ Setelah semuanya jalan, ganti email contoh setiap anggota di **Admin → Anggota
 
 - InfinityFree **tidak menjamin waktu aktif**, tidak punya dukungan resmi, dan membatasi pemakaian (sekitar 50.000 akses per hari serta batas CPU). Akun gratis juga bisa dinonaktifkan bila lama tidak dipakai.
 - Untuk **sistem respons darurat yang dipakai sungguhan**, sebaiknya gunakan **hosting berbayar** (misalnya Hostinger, panduannya ada di `PANDUAN-HOSTINGER.md`). Paketnya sama, cukup ganti `config.php`.
-- Gmail membatasi sekitar **500 email per hari**. Ini cukup untuk kode login dan lupa kata sandi.
+- Gmail membatasi sekitar **500 email per hari**. Ini cukup untuk kode login, lupa kata sandi, dan laporan ke penerima.
+- Peta memakai server OpenStreetMap dan butuh internet. Saat offline, rute tetap direkam, hanya latar petanya yang tidak tampil.
 - Lakukan backup database secara berkala lewat **Control Panel → phpMyAdmin → Export**.

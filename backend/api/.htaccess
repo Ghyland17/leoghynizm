@@ -1,6 +1,6 @@
 # FES API — semua permintaan diarahkan ke index.php; file sensitif diblokir.
 Options -Indexes
-<FilesMatch "^(config\.php|config\.sample\.php|lib\.php|schema\.sql|seed\.php|.*\.log|.*\.lock)$">
+<FilesMatch "^(config\.php|config\.sample\.php|lib\.php|push\.php|schema\.sql|seed\.php|.*\.log|.*\.lock)$">
   Require all denied
 </FilesMatch>
 <IfModule mod_rewrite.c>

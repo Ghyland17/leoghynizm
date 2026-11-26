@@ -3,6 +3,16 @@ package com.leoghynizm.fesreport;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.ContentValues;
+import android.os.Environment;
+import android.util.Base64;
+import android.widget.Toast;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -38,7 +48,8 @@ public class MainActivity extends Activity {
     private static final String LOCAL = "appassets.androidplatform.net";
     private static final String SETUP = "https://" + LOCAL + "/assets/www/setup.html";
     private static final String OFFLINE = "https://" + LOCAL + "/assets/www/offline.html";
-    private static final int REQ_FILE = 10, REQ_LOC = 11, REQ_CAM = 12;
+    private static final int REQ_FILE = 10, REQ_LOC = 11, REQ_CAM = 12, REQ_NOTIF = 13;
+    private static final String CHANNEL = "fes";
 
     private WebView web;
     private WebViewAssetLoader assets;
@@ -67,6 +78,62 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String getServer() { return LOCAL.equals(pageHost) ? prefs.getString("server", "") : ""; }
         @JavascriptInterface public void retry() { if (LOCAL.equals(pageHost)) web.post(MainActivity.this::openApp); }
         @JavascriptInterface public void changeServer() { if (LOCAL.equals(pageHost)) web.post(() -> web.loadUrl(SETUP)); }
+        /** Saves a generated report (PDF / Excel / CSV) to Download/FES. */
+        @JavascriptInterface public boolean saveFile(String name, String mime, String b64) {
+            if (!trusted(pageHost) || name == null || b64 == null) return false;
+            String safe = name.replaceAll("[\\\\/:*?\"<>|]+", "-");
+            try {
+                byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                if (data.length > 30 * 1024 * 1024) return false;
+                String where;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Downloads.DISPLAY_NAME, safe);
+                    v.put(MediaStore.Downloads.MIME_TYPE, mime == null ? "application/octet-stream" : mime);
+                    v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/FES");
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (uri == null) return false;
+                    try (OutputStream o = getContentResolver().openOutputStream(uri)) { o.write(data); }
+                    where = "Download/FES/" + safe;
+                } else {
+                    File dir = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "FES");
+                    if (!dir.exists() && !dir.mkdirs()) return false;
+                    File f = new File(dir, safe);
+                    try (FileOutputStream o = new FileOutputStream(f)) { o.write(data); }
+                    where = f.getAbsolutePath();
+                }
+                final String msg = "Tersimpan: " + where;
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show());
+                return true;
+            } catch (Exception e) { return false; }
+        }
+        /** Android notifications for events seen by the open app (respons, ERR, jadwal). */
+        @JavascriptInterface public boolean notifyEnabled() { return prefs.getBoolean("notify", false) && (Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS)); }
+        @JavascriptInterface public boolean enableNotify() {
+            if (!trusted(pageHost)) return false;
+            prefs.edit().putBoolean("notify", true).apply();
+            if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF));
+            else showNotification("Notifikasi aktif", "Anda akan menerima kabar respons, ERR, dan jadwal.", "test");
+            return true;
+        }
+        @JavascriptInterface public void disableNotify() { if (trusted(pageHost)) prefs.edit().putBoolean("notify", false).apply(); }
+        @JavascriptInterface public boolean notify(String title, String body, String tag) {
+            if (!trusted(pageHost) || !notifyEnabled()) return false;
+            showNotification(title, body, tag); return true;
+        }
+    }
+
+    private void showNotification(String title, String body, String tag) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null)
+            nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Respons & jadwal FES", NotificationManager.IMPORTANCE_HIGH));
+        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        b.setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title == null ? "FES" : title).setContentText(body == null ? "" : body)
+         .setStyle(new Notification.BigTextStyle().bigText(body == null ? "" : body)).setAutoCancel(true).setContentIntent(pi);
+        nm.notify(tag == null ? "fes" : tag, 1, b.build());
     }
 
     private void openApp() {
@@ -94,7 +161,7 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " FESReportApp/2.2");
+        s.setUserAgentString(s.getUserAgentString() + " FESReportApp/2.3");
         web.addJavascriptInterface(new Bridge(), "FESNative");
 
         web.setWebViewClient(new WebViewClient() {
@@ -167,6 +234,7 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
         if (code == REQ_LOC && geoCb != null) { geoCb.invoke(geoOrigin, ok, false); geoCb = null; }
+        if (code == REQ_NOTIF && ok) showNotification("Notifikasi aktif", "Anda akan menerima kabar respons, ERR, dan jadwal.", "test");
         if (code == REQ_CAM && pendingMedia != null) { if (ok) pendingMedia.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}); else pendingMedia.deny(); pendingMedia = null; }
     }
 

@@ -125,6 +125,8 @@ CREATE TABLE IF NOT EXISTS photos (
   data        MEDIUMTEXT   NOT NULL,
   caption     VARCHAR(200) NULL,
   taken_at    BIGINT       NOT NULL,
+  lat         DOUBLE       NULL,
+  lng         DOUBLE       NULL,
   created_by  VARCHAR(7)   NOT NULL,
   KEY ix_photos_incident (incident_id),
   CONSTRAINT fk_photos_incident FOREIGN KEY (incident_id) REFERENCES incidents(id) ON DELETE CASCADE
@@ -146,4 +148,17 @@ CREATE TABLE IF NOT EXISTS roster_overrides (
   extra      TEXT         NOT NULL,                           -- JSON ["C055193"] pengganti
   updated_by VARCHAR(7)   NOT NULL,
   updated_at BIGINT       NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS push_subs (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  user_id    VARCHAR(7)   NOT NULL,
+  endpoint   VARCHAR(700) NOT NULL,
+  p256dh     VARCHAR(120) NOT NULL,
+  auth       VARCHAR(40)  NOT NULL,
+  ua         VARCHAR(200) NULL,
+  created_at BIGINT       NOT NULL,
+  UNIQUE KEY uq_push_endpoint (endpoint(255)),
+  KEY ix_push_user (user_id),
+  CONSTRAINT fk_push_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

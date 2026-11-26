@@ -7,7 +7,7 @@
 | Pemilik produk | Fire Emergency & Service (FES) – PT Vale Indonesia |
 | Platform | Mobile (Android/iOS) + Web Dashboard |
 | Lokasi penggunaan | Kolaka, Sulawesi Tenggara |
-| Versi dokumen | 1.9 (Draft – v2.2: dukungan InfinityFree, pengamanan isian, APK membuka situs langsung) |
+| Versi dokumen | 2.0 (Draft – v2.3: GPS asli, peta, ekspor PDF/Excel, notifikasi, email laporan, impor akun) |
 | Tanggal | 12 November 2026 |
 | Status | Draft – menunggu review tim FES |
 
@@ -774,6 +774,12 @@ Backend versi pertama sudah tersedia di folder `backend/api` dan berjalan di web
 | Hosting gratis (v2.2) | Dukungan InfinityFree: permintaan membawa cookie pemeriksaan hosting dan memuat ulang otomatis bila cookie habis; service worker tidak menyimpan halaman pemeriksaan; HTTPS di belakang proxy; email lewat SMTP Gmail; konfigurasi boleh di luar folder web. |
 | Pengamanan isian (v2.2) | Server menolak tanda `< > " \`` di semua isian teks, menetralkan isi laporan, dan membatasi jenis respons ke daftar resmi; tampilan juga meng-escape data server. Diuji dengan data berbahaya lewat API maupun langsung di database: 0 eksekusi. |
 | Aplikasi Android (v2.2) | Membuka situs FES langsung (HTTPS) sehingga pemeriksaan hosting berjalan seperti di browser; halaman lokal hanya untuk alamat server dan saat offline. |
+
+| GPS & peta (v2.3) | Rute berangkat/pulang direkam dari GPS HP (penyaringan lonjakan & akurasi), jarak dari posisi nyata, koordinat Start/TKP dan foto; peta OpenStreetMap (Leaflet) di layar respons dan Dashboard. |
+| Ekspor (v2.3) | PDF ERR & Preliminary (kepala laporan bisa diatur, rute, foto, persetujuan, tanda tangan), Excel ERR (form, kronologi, rute GPS), Dashboard: rekap Excel, laporan PDF, CSV data mentah. Di APK file tersimpan ke Download/FES. |
+| Notifikasi (v2.3) | Web Push standar (VAPID + enkripsi aes128gcm, PHP murni) untuk Dispatch, Preliminary, ERR, pengajuan, jadwal; notifikasi Android lewat APK saat aplikasi berjalan. Email Preliminary & ERR final ke daftar penerima. |
+| Admin (v2.3) | Impor akun Excel/CSV (hasil + sandi sementara), regu dinamis 2–8, retensi arsip & pembersihan, kepala laporan PDF, tahapan cepat, QR pemasangan aplikasi. |
+| Pengujian (v2.3) | 109 tes API, 30 tes API v2.3 (notifikasi didekripsi dengan pustaka referensi), 37 + 32 tes ujung-ke-ujung, 10 tes pustaka ekspor, simulasi hosting gratis, uji XSS: semuanya lulus. |
 
 Panduan pemasangan: `deploy/PANDUAN-HOSTINGER.md` dan `deploy/PANDUAN-INFINITYFREE.md`.
 

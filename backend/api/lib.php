@@ -31,10 +31,23 @@ function rows(string $sql, array $a = []): array { return q($sql, $a)->fetchAll(
 function ms(): int { return (int) floor(microtime(true) * 1000); }
 
 /* ================= request & response ================= */
+/* Work that may take a moment (push notifications, report e-mails) runs after the answer is sent. */
+$GLOBALS['FES_AFTER'] = [];
+function after(callable $f): void { $GLOBALS['FES_AFTER'][] = $f; }
 function out($data, int $code = 200): never {
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $body = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $jobs = $GLOBALS['FES_AFTER'] ?? []; $GLOBALS['FES_AFTER'] = [];
+    if ($jobs && $code < 400) {
+        header('Content-Length: ' . strlen($body)); header('Connection: close');
+        echo $body; @ob_flush(); @flush();
+        if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+        ignore_user_abort(true); @set_time_limit(60);
+        foreach ($jobs as $j) { try { $j(); } catch (Throwable $e) { error_log('FES after: ' . $e->getMessage()); } }
+        exit;
+    }
+    echo $body;
     exit;
 }
 function fail(int $code, string $err, string $msg = '', array $extra = []): never {
@@ -213,10 +226,19 @@ const DEFAULT_MASTER = [
     'station' => ['FIRE STATION FAP FOX-5', 'FIRST AID STATION FOX-4', 'OPS. CAMP FOX-3', 'GROUND TRAINING DOJO', 'CONSTRUCTION OFFICE FOX-2', 'ON CALL', 'CO/MGH', 'NAR'],
     'lokasi' => ['Camp Tetenggala', 'Camp Manado', 'MCO', 'Main Gate', 'Dormi / FOX-4', 'Camp Pad PAMA', 'Ground Training DOJO', 'Gate NAR', 'Construction Office', 'Desa Watalara', 'Desa Silea', 'Puulemo'],
     'sumber' => ['ERT Coordinator', 'Radio', 'Telepon', 'Security', 'Masyarakat'],
-    'instansi' => ['BPBD Kolaka', 'Damkar Kolaka', 'Puskesmas', 'Polsek']];
+    'instansi' => ['BPBD Kolaka', 'Damkar Kolaka', 'Puskesmas', 'Polsek'],
+    'tahapan' => ['Code red · size-up', 'Mulai pemadaman', 'Reposisi', 'Api terkendali', 'Api padam', 'Pemadaman dihentikan (cuaca)']];
+const DEFAULT_HEADER = ['org' => 'Fire & Emergency Services · PT Vale Indonesia', 'site' => 'Pomalaa, Kolaka', 'footer' => 'Dokumen dibuat otomatis oleh FES Emergency Report'];
+function squads(): array { $s = setting('squads'); return is_array($s) && count($s) >= 2 ? array_values($s) : SQUADS; }
+/** E-mail addresses written anywhere in a recipients text ("Supervisor FES (a@b.com), hse@x.co"). */
+function emails_in(string $t): array { preg_match_all('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $t, $m); return array_values(array_unique(array_map('strtolower', $m[0]))); }
+function recipients_for(string $label): array {
+    foreach ((array) setting('recipients', []) as $x) if (is_array($x) && stripos((string) ($x[0] ?? ''), $label) !== false) return emails_in((string) ($x[1] ?? ''));
+    return [];
+}
 const DEFAULT_MIN = ['FOX-5' => 3, 'FOX-4' => 3, 'FOX-3' => 3, 'FOX-2' => 2];
 const DEFAULT_SYSTEM = ['otp_minutes' => 5, 'otp_tries' => 5, 'min_app_version' => '2.0.0'];
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 /** Brings an older database up to date (new tables only; never drops data). */
 function migrate(): void {
     $v = (int) (setting('schema_version', 1));
@@ -225,6 +247,8 @@ function migrate(): void {
     foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) if (stripos($stmt, 'CREATE TABLE IF NOT EXISTS') === 0) db()->exec($stmt);
     $cols = array_column(rows('SHOW COLUMNS FROM users'), 'Field');
     if (!in_array('birth', $cols, true)) db()->exec('ALTER TABLE users ADD COLUMN birth VARCHAR(10) NULL AFTER blood');
+    $pc = array_column(rows('SHOW COLUMNS FROM photos'), 'Field');
+    if (!in_array('lat', $pc, true)) db()->exec('ALTER TABLE photos ADD COLUMN lat DOUBLE NULL AFTER taken_at, ADD COLUMN lng DOUBLE NULL AFTER lat');
     set_setting('schema_version', SCHEMA_VERSION);
 }
 function sys_setting(string $k): int { $s = setting('system', []) ?: []; $v = (int) ($s[$k] ?? DEFAULT_SYSTEM[$k]);
